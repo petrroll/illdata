@@ -1,4 +1,4 @@
-import { computeCzSzuData, findLatestCzSzuPdfUrl, parseCzSzuVirusTable, type CzSzuWeekRecord, type PdfTextItem } from './cz_szu';
+import { computeCzSzuData, findLatestCzSzuPdfUrl, parseCzSzuVirusTable, toDisplayedTextItem, type CzSzuWeekRecord, type PdfTextItem } from './cz_szu';
 import { isoWeekToDate } from './ioUtils';
 import type { PositivitySeries } from '../utils';
 
@@ -156,6 +156,35 @@ describe('parseCzSzuVirusTable', () => {
 
     test('throws when the table is not present', () => {
         expect(() => parseCzSzuVirusTable([text('1', 10, 10)])).toThrow('table not found');
+    });
+});
+
+describe('toDisplayedTextItem', () => {
+    test('keeps user-space positions for unrotated pages', () => {
+        const item = toDisplayedTextItem('40.', [FONT, 0, 0, FONT, 43, 500], 2.3, 0, [1, 0, 0, -1, 0, 842], 842);
+        expect(item).toEqual({ str: '40.', x: 43, y: 500, width: 2.3, height: FONT });
+    });
+
+    test('un-rotates text on a /Rotate 90 page so the table parses as displayed', () => {
+        // A portrait 595×842 page rotated by 90° is displayed as 842×595 landscape; its text is drawn
+        // rotated in user space, so displayed (x, y) corresponds to user (595 - y, x).
+        const displayHeight = 595;
+        const header: HeaderToken[] = [...SEASON_WEEKS, 'Kumulativně'];
+        const table = buildTable(header, {
+            'SARS-CoV-2': { 0: '3', 51: '5', 52: '99' },
+            'pozitivní': { 0: '10', 51: '20' },
+            'negativní': { 0: '90', 51: '80' },
+        });
+        const rotated = table.map(item => toDisplayedTextItem(
+            item.str,
+            [0, item.height, -item.height, 0, displayHeight - item.y, item.x],
+            item.width,
+            0,
+            [0, 1, 1, 0, 0, 0],
+            displayHeight,
+        ));
+
+        expect(parseCzSzuVirusTable(rotated)).toEqual(parseCzSzuVirusTable(table));
     });
 });
 

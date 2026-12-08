@@ -114,20 +114,43 @@ export async function loadCzSzuPdfItems(filename: string): Promise<PdfTextItem[]
     try {
         const doc = await loadingTask.promise;
         const page = await doc.getPage(1);
+        const viewport = page.getViewport({ scale: 1 });
         const content = await page.getTextContent();
         return content.items.flatMap(item => {
             if (!("str" in item)) return [];
-            return [{
-                str: item.str,
-                x: item.transform[4],
-                y: item.transform[5],
-                width: item.width,
-                height: item.height || Math.abs(item.transform[3]),
-            }];
+            return [toDisplayedTextItem(item.str, item.transform, item.width, item.height, viewport.transform, viewport.height)];
         });
     } finally {
         await loadingTask.destroy();
     }
+}
+
+/**
+ * Maps a PDF text item into displayed page coordinates (y grows upwards). Some SZÚ PDFs use a
+ * rotated page (/Rotate 90) with rotated text, so raw user-space positions would turn the table
+ * on its side. For unrotated pages this is the identity mapping.
+ */
+export function toDisplayedTextItem(
+    str: string,
+    textTransform: number[],
+    width: number,
+    height: number,
+    viewportTransform: number[],
+    viewportHeight: number,
+): PdfTextItem {
+    const [va, vb, vc, vd, ve, vf] = viewportTransform;
+    const [, , tc, td, te, tf] = textTransform;
+    // Viewport (device) space has y growing downwards.
+    const deviceX = va * te + vc * tf + ve;
+    const deviceY = vb * te + vd * tf + vf;
+    const fontHeight = Math.hypot(va * tc + vc * td, vb * tc + vd * td);
+    return {
+        str,
+        x: deviceX,
+        y: viewportHeight - deviceY,
+        width,
+        height: height || fontHeight,
+    };
 }
 
 interface Column {
