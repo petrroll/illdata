@@ -185,6 +185,7 @@ function updateAllUITexts() {
     
     setText("pageTitle", t.pageTitle);
     setText("footerGithubLink", t.footerGithub);
+    setText("footerExploreLink", t.footerExplore);
     setText("getLinkButton", t.footerGetLink);
     setText("footerLastUpdateLabel", t.footerLastUpdate);
     setText("trendsTableTitle", t.trendsTableTitle);

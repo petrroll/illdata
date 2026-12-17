@@ -1,0 +1,62 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Explore prototype page', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/explore.html');
+    await page.waitForSelector('#viewContainer .tile-grid');
+  });
+
+  test('is linked from the dashboard footer', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#footerExploreLink')).toHaveAttribute('href', 'explore.html');
+  });
+
+  test('tile map shows ERVISS countries and opens a detail panel on tap', async ({ page }) => {
+    const czechia = page.locator('#viewContainer .tile[data-country="CZ"]');
+    await expect(czechia).toBeVisible();
+    await expect(page.locator('#viewContainer .tile[data-country="GB"]')).toHaveClass(/no-source/);
+
+    await czechia.click();
+    await expect(page.locator('#detailTitle')).toHaveText('Czechia');
+    await expect(page.locator('#detailChart')).toBeVisible();
+    await expect(page.locator('#detailPanel .detail-sources li').first()).toBeVisible();
+  });
+
+  test('switches between presentation options', async ({ page }) => {
+    await page.locator('#viewTabs button[data-value="stripes"]').click();
+    await expect(page.locator('#viewContainer .stripes')).toBeVisible();
+    expect(await page.locator('#viewContainer .stripe').count()).toBeGreaterThan(100);
+
+    await page.locator('#viewTabs button[data-value="cards"]').click();
+    await expect(page.locator('#viewContainer .card').first()).toBeVisible();
+    await expect(page.locator('#viewTabs button[data-value="cards"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('every surveillance type keeps countries with data on the map', async ({ page }) => {
+    for (const survtype of ['primary care sentinel', 'non-sentinel', 'both']) {
+      await page.locator('#survtypeSelect').selectOption(survtype);
+      const withData = page.locator('#viewContainer .tile:not(.no-source)');
+      expect(await withData.count()).toBeGreaterThan(10);
+    }
+  });
+
+  test('week slider moves the displayed week', async ({ page }) => {
+    const label = page.locator('#weekLabel');
+    const latest = await label.textContent();
+    await page.locator('#weekSlider').fill('10');
+    await expect(label).not.toHaveText(latest ?? '');
+    await page.locator('#latestButton').click();
+    await expect(label).toHaveText(latest ?? '');
+  });
+
+  test('coverage map filters the source catalogue', async ({ page }) => {
+    const rows = page.locator('#catalogBody tr');
+    const total = await rows.count();
+    expect(total).toBeGreaterThan(50);
+
+    await page.locator('#coverageMap .tile[data-country="NZ"]').click();
+    await expect(page.locator('#catalogSummary')).toContainText('New Zealand');
+    expect(await rows.count()).toBeLessThan(total);
+    await expect(rows.first()).toContainText('poops.nz');
+  });
+});
