@@ -2,6 +2,8 @@
 
 This project explores illness positivity rates across Europe—with a primary focus on Czechia—and delivers a single pane of glass dashboard for data visualization.
 
+A prototype **Explore** screen (`explore.html`, `src/explore.ts`) sketches how the dashboard could scale to many more countries and sources: a tappable tile map, heat stripes and momentum cards driven by ECDC ERVISS data, plus a coverage map of candidate data sources (`src/data-source-catalog.ts`).
+
 > The project has been mostly written by copilot swe agent. The goal of this is to be a data dashboard first (and mostly (so far) just for me). While I initially tried to maintain some level of quality of the code, a lot of things slipped since (some of it was generated pre-claude 4.5 😅). Please don't take this as example of the quality of work I'd do in professional setting; different cost-benefit balance there.
 
 ## Installing Dependencies and Running the Project

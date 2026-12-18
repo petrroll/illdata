@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explore (prototype) - illmeter</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 15px 15px 70px;
+        color: #333;
+      }
+      header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+      h1 { margin: 0 0 8px; font-size: 1.5em; }
+      h2 { margin-top: 32px; border-bottom: 1px solid #e0e0e0; padding-bottom: 4px; }
+      .badge { font-size: 0.55em; vertical-align: middle; background: #fff8e5; border: 1px solid #f0c36d; color: #6b4e00; padding: 2px 6px; border-radius: 4px; }
+      a { color: #24649b; }
+      .intro { max-width: 960px; color: #444; }
+      .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 12px 0; padding: 12px; border: 1px solid #ddd; border-radius: 5px; }
+      .segmented { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+      .segmented button, .controls > button, #timeControls button {
+        min-height: 36px; padding: 0 10px; border: 1px solid #777; border-radius: 5px; background: white; cursor: pointer; font: inherit;
+      }
+      .segmented button[aria-pressed="true"] { background: #e4effa; border-color: #24649b; font-weight: bold; }
+      #timeControls { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; }
+      #weekSlider { flex: 1; min-width: 120px; }
+      #weekLabel { min-width: 11em; font-variant-numeric: tabular-nums; }
+      #viewTabs { margin: 8px 0; }
+      #metricLegend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.85em; margin: 6px 0 12px; }
+      .legend-ramp { display: inline-flex; }
+      .legend-ramp i, .legend-nodata i { display: inline-block; width: 22px; height: 12px; border: 1px solid #ccc; }
+      .legend-nodata { margin-left: 12px; display: inline-flex; gap: 4px; align-items: center; }
+      #exploreLayout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+      @media (max-width: 800px) { #exploreLayout { grid-template-columns: 1fr; } }
+      #detailPanel { border: 1px solid #ddd; border-radius: 5px; padding: 12px; position: sticky; top: 10px; }
+      #detailPanel h3 { margin: 0 0 6px; }
+      .detail-chart { height: 200px; }
+      .detail-placeholder { color: #666; }
+      .detail-sources { padding-left: 18px; font-size: 0.9em; }
+      .view-note { color: #666; font-size: 0.85em; max-width: 760px; }
+
+      .tile-grid { display: grid; gap: 4px; max-width: 560px; }
+      .tile {
+        aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        border: 1px solid #ccc; border-radius: 6px; cursor: pointer; padding: 0; font: inherit; min-width: 0; overflow: hidden;
+      }
+      .tile strong { font-size: clamp(0.7em, 2.2vw, 1.05em); }
+      .tile small { font-size: clamp(0.5em, 1.4vw, 0.72em); white-space: nowrap; }
+      .tile.no-source { background-image: repeating-linear-gradient(45deg, transparent 0 5px, #e6e6e6 5px 7px) !important; color: #999 !important; }
+      .tile.selected, .card.selected, .stripes-label.selected { outline: 3px solid #24649b; outline-offset: 1px; }
+      .coverage-grid { max-width: 760px; }
+      .outside-europe-title { margin: 14px 0 6px; font-size: 0.9em; color: #555; }
+      .outside-europe { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 560px; }
+
+      .stripes { display: grid; gap: 1px 0; align-items: stretch; font-size: 0.85em; }
+      .stripes-header { text-align: center; color: #666; padding-bottom: 4px; }
+      .stripes-label { text-align: left; background: none; border: 0; padding: 2px 6px 2px 0; cursor: pointer; font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .stripe { min-height: 18px; }
+      .stripes-value { padding-left: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+      .card {
+        display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; font: inherit; cursor: pointer;
+        background: white; border: 1px solid #ddd; border-left: 6px solid #eee; border-radius: 5px; padding: 6px 8px;
+      }
+      .card-title { font-weight: bold; }
+      .card-metrics { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+      .sparkline { width: 100%; height: 36px; }
+
+      #coverageLegend { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+      .access-badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 0.8em; border: 1px solid #ccc; white-space: nowrap; }
+      .catalog-controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+      #catalogTable { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+      #catalogTable th, #catalogTable td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+      #catalogTable th { background: #f5f5f5; }
+      .catalog-note { color: #666; font-size: 0.85em; }
+
+      footer {
+        position: fixed; bottom: 0; left: 0; width: 100%; box-sizing: border-box; z-index: 100;
+        background: rgba(255, 255, 255, 0.9); padding: 10px; text-align: center; font-size: 0.9em; border-top: 1px solid #eee;
+      }
+      footer a { color: #666; text-decoration: none; }
+      footer a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>illmeter · Explore <span class="badge">prototype</span></h1>
+      <a href="index.html">← Back to dashboard</a>
+    </header>
+    <p class="intro">
+      A sketch of how illmeter could scale beyond a handful of charts once many more countries and wastewater
+      sources are added (<a href="https://github.com/petrroll/illdata/issues/216" target="_blank" rel="noopener">#216</a>).
+      Three presentation options below share the same controls. For now they are all driven by a single source,
+      ECDC ERVISS positivity (EU/EEA only), because it is the one dataset that covers many countries in a comparable
+      way. The second part maps all candidate data sources collected in the issue, including the non-European ones,
+      which would fill in the hatched tiles once integrated.
+    </p>
+
+    <section class="controls" aria-label="Explore controls">
+      <div id="pathogenButtons" class="segmented" role="group" aria-label="Pathogen"></div>
+      <label>Surveillance
+        <select id="survtypeSelect">
+          <option value="both">Sentinel + non-sentinel</option>
+          <option value="primary care sentinel">Sentinel</option>
+          <option value="non-sentinel">Non-sentinel</option>
+        </select>
+      </label>
+      <div id="metricButtons" class="segmented" role="group" aria-label="Colour by"></div>
+      <div id="timeControls">
+        <button id="playButton" type="button">▶ Play</button>
+        <input id="weekSlider" type="range" min="0" step="1" aria-label="Week" />
+        <button id="latestButton" type="button">Latest</button>
+        <span id="weekLabel"></span>
+      </div>
+    </section>
+
+    <div id="viewTabs" class="segmented" role="group" aria-label="Presentation option"></div>
+    <div id="metricLegend"></div>
+
+    <div id="exploreLayout">
+      <main id="viewContainer"></main>
+      <aside id="detailPanel" aria-live="polite"></aside>
+    </div>
+
+    <section id="coverage">
+      <h2>Data source coverage</h2>
+      <p class="intro">
+        Where could data come from? Each tile is coloured by the most integrable source known for that country
+        (integrated → open data → reports → dashboard only). Tap a tile to filter the catalogue. Access levels are a
+        first-pass triage and need verifying before a source is integrated.
+      </p>
+      <div id="coverageMap"></div>
+      <div id="coverageLegend"></div>
+      <div class="catalog-controls">
+        <label>Region <select id="regionFilter"><option value="all">All</option></select></label>
+        <label>Access <select id="accessFilter"><option value="all">All</option></select></label>
+        <span id="catalogSummary" role="status"></span>
+      </div>
+      <table id="catalogTable">
+        <thead>
+          <tr><th>Source</th><th>Region</th><th>Countries</th><th>Kind</th><th>Pathogens</th><th>Access</th></tr>
+        </thead>
+        <tbody id="catalogBody"></tbody>
+      </table>
+    </section>
+
+    <footer>
+      <a href="index.html">Dashboard</a>
+      <span> | </span>
+      <a href="about.html">About</a>
+      <span> | </span>
+      <a href="https://github.com/petrroll/illdata" target="_blank" rel="noopener">View on GitHub</a>
+    </footer>
+    <script type="module" src="./src/explore.ts"></script>
+  </body>
+</html>
