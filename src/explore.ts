@@ -369,17 +369,18 @@ function renderDetail() {
     const tile = EUROPE_TILES.find(t => t.name === country);
     const otherSources = DATA_SOURCE_CATALOG.filter(source =>
         tile && source.name !== ERVISS_SOURCE_NAME && source.countries.includes(tile.code));
-    const survtypeLabel = $<HTMLSelectElement>('survtypeSelect').selectedOptions[0]?.textContent ?? '';
     panel.innerHTML = `
         <h3 id="detailTitle">${country}</h3>
         <p>${state.pathogen} · week ending ${euData.dates[state.weekIndex]}<br>
            Positivity <b>${formatMetric(positivityAt(values, state.weekIndex), 'level')}</b> ·
            Trend <b>${formatMetric(trendRatioAt(values, state.weekIndex), 'trend')}</b></p>
         <div class="detail-chart"><canvas id="detailChart"></canvas></div>
-        <p id="detailChartSource" class="view-note">Chart and tile colour: ECDC ERVISS positivity only (${survtypeLabel}). It is the only source that covers all EU/EEA countries the same way, so it is used for comparison.</p>
+        <p id="detailChartSource" class="view-note"></p>
         <h4 id="detailOtherSourcesTitle">Other known sources for ${country} (${otherSources.length}) — not plotted here</h4>
         <ul class="detail-sources"></ul>
         <p><a href="index.html">Open full dashboard →</a> (shows the integrated national sources as separate charts)</p>`;
+    const survtypeLabel = $<HTMLSelectElement>('survtypeSelect').selectedOptions[0]?.textContent ?? '';
+    $('detailChartSource').textContent = `Chart and tile colour: ECDC ERVISS positivity only (${survtypeLabel}). It is the only source that covers all EU/EEA countries the same way, so it is used for comparison.`;
     const list = panel.querySelector('.detail-sources')!;
     if (otherSources.length === 0) {
         const item = document.createElement('li');
