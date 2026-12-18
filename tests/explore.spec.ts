@@ -20,6 +20,17 @@ test.describe('Explore prototype page', () => {
     await expect(page.locator('#detailTitle')).toHaveText('Czechia');
     await expect(page.locator('#detailChart')).toBeVisible();
     await expect(page.locator('#detailPanel .detail-sources li').first()).toBeVisible();
+    await expect(page.locator('#detailChartSource')).toContainText('ECDC ERVISS');
+    await expect(page.locator('#detailOtherSourcesTitle')).toContainText('not plotted');
+    await expect(page.locator('#detailPanel .detail-sources')).not.toContainText('ECDC ERVISS');
+  });
+
+  test('tile map lists non-European countries that link to the source catalogue', async ({ page }) => {
+    const usa = page.locator('#outsideEurope .tile[data-country="US"]');
+    await expect(usa).toHaveClass(/no-source/);
+    await usa.click();
+    await expect(page.locator('#catalogSummary')).toContainText('United States');
+    await expect(page.locator('#catalogBody tr').first()).toBeVisible();
   });
 
   test('switches between presentation options', async ({ page }) => {

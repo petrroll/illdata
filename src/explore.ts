@@ -7,7 +7,7 @@ import {
     trendColor, levelColor, textColorFor, trendArrow, gridSize,
     type ExplorePathogen, type ExploreSurvtype, type Tile,
 } from "./explore-utils";
-import { DATA_SOURCE_CATALOG, bestAccessByCountry, sortCatalog, type SourceAccess, type SourceRegion } from "./data-source-catalog";
+import { DATA_SOURCE_CATALOG, ERVISS_SOURCE_NAME, bestAccessByCountry, sortCatalog, type SourceAccess, type SourceRegion } from "./data-source-catalog";
 
 // Prototype "Explore" screen for issue #216: three alternative ways of presenting many
 // countries / sources at once, all driven by the ECDC ERVISS data we already process.
@@ -194,6 +194,12 @@ function createTileGrid(tiles: Tile[], render: (tile: Tile, element: HTMLButtonE
     return grid;
 }
 
+function showCoverageFor(code: string) {
+    state.coverageCountry = code;
+    renderCoverage();
+    $('coverage').scrollIntoView({ behavior: 'smooth' });
+}
+
 function renderMapView(container: HTMLElement) {
     const grid = createTileGrid(EUROPE_TILES, (tile, element) => {
         const hasData = weekly.has(tile.name);
@@ -207,12 +213,30 @@ function renderMapView(container: HTMLElement) {
         element.title = `${tile.name}: ${hasData ? formatMetric(value) : 'not covered by ERVISS — see source catalogue below'}`;
         element.setAttribute('aria-label', element.title);
         if (hasData) element.addEventListener('click', () => selectCountry(tile.name));
-        else element.addEventListener('click', () => { state.coverageCountry = tile.code; renderCoverage(); $('coverage').scrollIntoView({ behavior: 'smooth' }); });
+        else element.addEventListener('click', () => showCoverageFor(tile.code));
     });
+    const europeCodes = new Set(EUROPE_TILES.map(tile => tile.code));
+    const outsideTitle = document.createElement('h4');
+    outsideTitle.className = 'outside-europe-title';
+    outsideTitle.textContent = 'Outside Europe — sources catalogued, no data integrated yet';
+    const outside = document.createElement('div');
+    outside.id = 'outsideEurope';
+    outside.className = 'outside-europe';
+    outside.append(...WORLD_TILES.filter(tile => !europeCodes.has(tile.code)).map(tile => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'tile no-source';
+        element.dataset.country = tile.code;
+        element.innerHTML = `<strong>${tile.code}</strong><small>no data</small>`;
+        element.title = `${tile.name}: not covered by ERVISS — see source catalogue below`;
+        element.setAttribute('aria-label', element.title);
+        element.addEventListener('click', () => showCoverageFor(tile.code));
+        return element;
+    }));
     const note = document.createElement('p');
     note.className = 'view-note';
-    note.textContent = 'Equal-size tiles keep small countries tappable on phones. Hatched tiles have no ERVISS data yet — tapping them shows candidate sources. Use the week slider or ▶ Play to watch a wave spread.';
-    container.replaceChildren(grid, note);
+    note.textContent = 'Colours come from ECDC ERVISS, which only covers EU/EEA countries. Equal-size tiles keep small countries tappable on phones. Hatched tiles have no integrated data yet; tap one to see candidate sources (e.g. CDC NWSS for the US, Health Infobase for Canada). Use the week slider or ▶ Play to watch a wave spread.';
+    container.replaceChildren(grid, outsideTitle, outside, note);
 }
 
 // ---------------------------------------------------------------- option B: heat stripes
@@ -343,18 +367,26 @@ function renderDetail() {
     }
     const values = weekly.get(country)!;
     const tile = EUROPE_TILES.find(t => t.name === country);
-    const sources = DATA_SOURCE_CATALOG.filter(source => tile && source.countries.includes(tile.code));
+    const otherSources = DATA_SOURCE_CATALOG.filter(source =>
+        tile && source.name !== ERVISS_SOURCE_NAME && source.countries.includes(tile.code));
+    const survtypeLabel = $<HTMLSelectElement>('survtypeSelect').selectedOptions[0]?.textContent ?? '';
     panel.innerHTML = `
         <h3 id="detailTitle">${country}</h3>
         <p>${state.pathogen} · week ending ${euData.dates[state.weekIndex]}<br>
            Positivity <b>${formatMetric(positivityAt(values, state.weekIndex), 'level')}</b> ·
            Trend <b>${formatMetric(trendRatioAt(values, state.weekIndex), 'trend')}</b></p>
         <div class="detail-chart"><canvas id="detailChart"></canvas></div>
-        <h4>Sources for ${tile?.code ?? country} (${sources.length})</h4>
+        <p id="detailChartSource" class="view-note">Chart and tile colour: ECDC ERVISS positivity only (${survtypeLabel}). It is the only source that covers all EU/EEA countries the same way, so it is used for comparison.</p>
+        <h4 id="detailOtherSourcesTitle">Other known sources for ${country} (${otherSources.length}) — not plotted here</h4>
         <ul class="detail-sources"></ul>
-        <p><a href="index.html">Open full dashboard →</a></p>`;
+        <p><a href="index.html">Open full dashboard →</a> (shows the integrated national sources as separate charts)</p>`;
     const list = panel.querySelector('.detail-sources')!;
-    sources.forEach(source => {
+    if (otherSources.length === 0) {
+        const item = document.createElement('li');
+        item.textContent = 'None in the catalogue yet.';
+        list.appendChild(item);
+    }
+    otherSources.forEach(source => {
         const item = document.createElement('li');
         const link = document.createElement('a');
         link.href = source.url;

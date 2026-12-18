@@ -50,6 +50,8 @@
       .tile.no-source { background-image: repeating-linear-gradient(45deg, transparent 0 5px, #e6e6e6 5px 7px) !important; color: #999 !important; }
       .tile.selected, .card.selected, .stripes-label.selected { outline: 3px solid #24649b; outline-offset: 1px; }
       .coverage-grid { max-width: 760px; }
+      .outside-europe-title { margin: 14px 0 6px; font-size: 0.9em; color: #555; }
+      .outside-europe { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 560px; }
 
       .stripes { display: grid; gap: 1px 0; align-items: stretch; font-size: 0.85em; }
       .stripes-header { text-align: center; color: #666; padding-bottom: 4px; }
@@ -90,8 +92,10 @@
     <p class="intro">
       A sketch of how illmeter could scale beyond a handful of charts once many more countries and wastewater
       sources are added (<a href="https://github.com/petrroll/illdata/issues/216" target="_blank" rel="noopener">#216</a>).
-      Three presentation options below share the same controls and are driven by ECDC ERVISS positivity data that
-      the dashboard already uses. The second part maps candidate data sources collected in the issue.
+      Three presentation options below share the same controls. For now they are all driven by a single source,
+      ECDC ERVISS positivity (EU/EEA only), because it is the one dataset that covers many countries in a comparable
+      way. The second part maps all candidate data sources collected in the issue, including the non-European ones,
+      which would fill in the hatched tiles once integrated.
     </p>
 
     <section class="controls" aria-label="Explore controls">

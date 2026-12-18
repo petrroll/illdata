@@ -32,9 +32,11 @@ export const ACCESS_RANK: Record<SourceAccess, number> = {
     info: 0,
 };
 
+export const ERVISS_SOURCE_NAME = 'ECDC ERVISS (sentinel + non-sentinel positivity)';
+
 export const DATA_SOURCE_CATALOG: DataSourceEntry[] = [
     // Already integrated
-    { name: 'ECDC ERVISS (sentinel + non-sentinel positivity)', url: 'https://github.com/EU-ECDC/Respiratory_viruses_weekly_data', region: 'europe', countries: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'], kind: 'clinical', access: 'integrated', pathogens: ['SARS-CoV-2', 'Influenza', 'RSV'] },
+    { name: ERVISS_SOURCE_NAME, url: 'https://github.com/EU-ECDC/Respiratory_viruses_weekly_data', region: 'europe', countries: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IS', 'IE', 'IT', 'LV', 'LI', 'LT', 'LU', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'], kind: 'clinical', access: 'integrated', pathogens: ['SARS-CoV-2', 'Influenza', 'RSV'] },
     { name: 'MZČR COVID-19 PCR/antigen positivity', url: 'https://onemocneni-aktualne.mzcr.cz/', region: 'europe', countries: ['CZ'], kind: 'clinical', access: 'integrated', pathogens: ['SARS-CoV-2'] },
     { name: 'SZÚ laboratory virus surveillance', url: 'https://szu.gov.cz/publikace-szu/data/akutni-respiracni-infekce-chripka/', region: 'europe', countries: ['CZ'], kind: 'clinical', access: 'integrated', pathogens: ['SARS-CoV-2', 'Influenza', 'RSV', 'and more'] },
     { name: 'RKI AMELAG wastewater', url: 'https://github.com/robert-koch-institut/Abwassersurveillance_AMELAG', region: 'europe', countries: ['DE'], kind: 'wastewater', access: 'integrated', pathogens: ['SARS-CoV-2', 'Influenza', 'RSV'] },
