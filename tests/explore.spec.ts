@@ -43,6 +43,35 @@ test.describe('Explore prototype page', () => {
     await expect(page.locator('#viewTabs button[data-value="cards"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('signal selector switches to wastewater and marks catalogued countries', async ({ page }) => {
+    await page.locator('#signalButtons button[data-value="wastewater"]').click();
+    await expect(page.locator('#signalInfo')).toContainText('AMELAG');
+    await expect(page.locator('#survtypeSelect')).toBeDisabled();
+    await expect(page.locator('#viewContainer .tile[data-country="DE"]')).not.toHaveClass(/no-source/);
+    await expect(page.locator('#viewContainer .tile[data-country="CZ"]')).toHaveClass(/catalogued/);
+
+    await page.locator('#viewContainer .tile[data-country="DE"]').click();
+    await expect(page.locator('#detailChartSource')).toContainText('AMELAG');
+    await expect(page.locator('#detailChart')).toBeVisible();
+    await page.locator('#detailSignals button[data-value="hospital"]').click();
+    await expect(page.locator('#signalButtons button[data-value="hospital"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('renders sparkline tiles, pathogen matrix and signal matrix', async ({ page }) => {
+    await page.locator('#viewTabs button[data-value="spark"]').click();
+    expect(await page.locator('#viewContainer .tile-spark').count()).toBeGreaterThan(10);
+
+    await page.locator('#viewTabs button[data-value="pathogens"]').click();
+    expect(await page.locator('#pathogenMatrix .matrix-cell').count()).toBeGreaterThan(30);
+
+    await page.locator('#viewTabs button[data-value="signals"]').click();
+    await expect(page.locator('#signalMatrix [data-country="DE"][data-signal="wastewater"]')).toHaveAttribute('data-status', 'integrated');
+    const catalogued = page.locator('#signalMatrix [data-status="catalogued"]').first();
+    await expect(catalogued).toBeVisible();
+    await catalogued.click();
+    await expect(page.locator('#catalogBody tr').first()).toBeVisible();
+  });
+
   test('every surveillance type keeps countries with data on the map', async ({ page }) => {
     for (const survtype of ['primary care sentinel', 'non-sentinel', 'both']) {
       await page.locator('#survtypeSelect').selectOption(survtype);

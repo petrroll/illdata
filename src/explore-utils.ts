@@ -222,3 +222,57 @@ export function trendArrow(ratio: number | null): string {
         default: return '·';
     }
 }
+
+// ---------------------------------------------------------------- scalar signals
+// Wastewater loads and hospitalisation incidences are not positivity: there is no
+// denominator and absolute values are not comparable across countries. They are aligned
+// to the ERVISS week axis and compared against each country's own history instead.
+
+/** ISO 8601 week key ("2026-W51") for a YYYY-MM-DD date. */
+export function isoWeekKey(date: string): string {
+    const d = new Date(`${date}T00:00:00Z`);
+    const day = (d.getUTCDay() + 6) % 7; // Monday = 0
+    d.setUTCDate(d.getUTCDate() - day + 3); // Thursday decides the ISO year
+    const year = d.getUTCFullYear();
+    const firstThursday = new Date(Date.UTC(year, 0, 4));
+    firstThursday.setUTCDate(firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3);
+    const week = 1 + Math.round((d.getTime() - firstThursday.getTime()) / (7 * 86400000));
+    return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Re-indexes weekly `values` (on `sourceDates`) onto `targetDates` by ISO week; missing weeks become null. */
+export function alignWeekly(targetDates: string[], sourceDates: string[], values: (number | null)[]): (number | null)[] {
+    const byWeek = new Map<string, number | null>();
+    sourceDates.forEach((date, i) => byWeek.set(isoWeekKey(date), values[i] ?? null));
+    return targetDates.map(date => byWeek.get(isoWeekKey(date)) ?? null);
+}
+
+function windowMean(values: (number | null)[], start: number, endExclusive: number): number | null {
+    const window: number[] = [];
+    for (let i = Math.max(0, start); i < Math.min(values.length, endExclusive); i++) {
+        const value = values[i];
+        if (value !== null && Number.isFinite(value)) window.push(value);
+    }
+    // Require at least half of the window to be reported.
+    if (window.length * 2 < endExclusive - start) return null;
+    return window.reduce((a, b) => a + b, 0) / window.length;
+}
+
+/** Mean of the `windowWeeks` ending at `index` divided by the mean of the window before it. */
+export function scalarTrendRatioAt(values: (number | null)[], index: number, windowWeeks: number = TREND_WINDOW_WEEKS): number | null {
+    if (index < 0 || index >= values.length) return null;
+    const currentStart = index - windowWeeks + 1;
+    const previousStart = currentStart - windowWeeks;
+    if (previousStart < 0) return null;
+    const current = windowMean(values, currentStart, index + 1);
+    const previous = windowMean(values, previousStart, currentStart);
+    if (current === null || previous === null || !(previous > 0)) return null;
+    return current / previous;
+}
+
+/** Value at `index` as a percentage of `reference` (e.g. the series' own 95th percentile). */
+export function relativeLevelAt(values: (number | null)[], index: number, reference: number | null): number | null {
+    const value = values[index];
+    if (value === null || value === undefined || reference === null || !(reference > 0)) return null;
+    return (value / reference) * 100;
+}
