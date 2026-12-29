@@ -11,6 +11,7 @@ export interface Translations {
     // Footer
     footerAbout: string;
     footerGithub: string;
+    footerExplore: string;
     footerGetLink: string;
     footerLastUpdate: string;
     chartSettings: string;
@@ -268,6 +269,7 @@ const en: Translations = {
     // Footer
     footerAbout: 'About',
     footerGithub: 'View on GitHub',
+    footerExplore: 'Explore (prototype)',
     footerGetLink: 'Share Link',
     footerLastUpdate: 'Last data update:',
     
@@ -457,6 +459,7 @@ const cs: Translations = {
     // Footer
     footerAbout: 'O aplikaci',
     footerGithub: 'Zobrazit na GitHubu',
+    footerExplore: 'Prozkoumat (prototyp)',
     footerGetLink: 'Sdílet odkaz',
     footerLastUpdate: 'Poslední aktualizace dat:',
     

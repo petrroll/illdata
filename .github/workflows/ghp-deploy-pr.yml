@@ -48,8 +48,8 @@ jobs:
       - name: Run data processor script
         run: bun run ./src/data_processor.ts
 
-      - name: Build index.html with Bun
-        run: bun build ./index.html --outdir=./dist
+      - name: Build index.html and explore.html with Bun
+        run: bun build ./index.html ./explore.html --outdir=./dist
 
       - name: Copy about pages to dist
         run: cp about*.html dist/

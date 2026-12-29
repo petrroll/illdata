@@ -14,7 +14,7 @@ serve:
     bun run bunx vite
 
 generate:
-    bun build ./index.html --outdir=./dist
+    bun build ./index.html ./explore.html --outdir=./dist
 
 check-ts:
     bun run tsc --noEmit
