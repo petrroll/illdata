@@ -1,4 +1,4 @@
-import { computeNlInfectieradarData, parseSemicolonCsv } from './nl_infectieradar';
+import { computeNlInfectieradarData, convertRivmRecords, mergeNlInfectieradarRows, parseSemicolonCsv } from './nl_infectieradar';
 import type { TimeseriesData, Datapoint } from '../utils';
 
 describe('parseSemicolonCsv Tests', () => {
@@ -66,8 +66,8 @@ describe('computeNlInfectieradarData Tests', () => {
         const influenza = result.series.find(s => s.name === 'Influenza Positivity');
         expect(influenza).toBeDefined();
 
-        // Aggregated: 100 + 100 = 200 tests, 5 + 2 = 7 positive
-        expect((influenza?.values[0] as Datapoint).tests).toBe(200);
+        // Aggregated: the same 100 samples are tested for both, 5 + 2 = 7 positive
+        expect((influenza?.values[0] as Datapoint).tests).toBe(100);
         expect((influenza?.values[0] as Datapoint).positive).toBe(7);
 
         // Should NOT have separate Influenza A or B series
@@ -159,5 +159,48 @@ describe('computeNlInfectieradarData Tests', () => {
         const result: TimeseriesData = computeNlInfectieradarData(input);
 
         expect(result.series.map(s => s.name)).toEqual(['SARS-CoV-2 Positivity']);
+    });
+});
+
+describe('convertRivmRecords Tests', () => {
+    const weeksOf = (weeks: number[], now: string) =>
+        convertRivmRecords(weeks.map(week => ({ week, RSV: 1, samples_n: 100 })), new Date(now)).map(row => row["WEEK"]).reverse();
+
+    test('converts records to dashboard CSV rows', () => {
+        const rows = convertRivmRecords([{ _id: 52, week: 51, 'SARS-CoV-2': 27.54, RSV: null, samples_n: 69 }], new Date('2026-12-29T12:00:00Z'));
+
+        expect(rows).toEqual([{ WEEK: '2026-12-14', SAMPLES_N: '69', PATHOGEN: 'SARS-CoV-2', PERC: '27.54' }]);
+    });
+
+    test('derives years across the turn of the year', () => {
+        expect(weeksOf([52, 1, 51], '2026-12-29T12:00:00Z')).toEqual(['2025-12-22', '2025-12-29', '2026-12-14']);
+        expect(weeksOf([51, 52, 53, 1], '2027-01-12T12:00:00Z')).toEqual(['2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04']);
+    });
+
+    test('dates the last week to the previous year when it has not started this year', () => {
+        expect(weeksOf([52, 53], '2027-01-05T12:00:00Z')).toEqual(['2026-12-21', '2026-12-28']);
+    });
+
+    test('dates week 1 correctly when it starts in the previous calendar year', () => {
+        expect(weeksOf([52, 1], '2025-12-31T12:00:00Z')).toEqual(['2025-12-22', '2025-12-29']);
+    });
+
+    test('rejects invalid weeks', () => {
+        expect(() => weeksOf([0], '2026-12-29T12:00:00Z')).toThrow('Invalid week');
+    });
+});
+
+describe('mergeNlInfectieradarRows Tests', () => {
+    test('keeps history, replaces overlapping weeks and adds newer weeks', () => {
+        const row = (WEEK: string, PATHOGEN: string, PERC: string) => ({ WEEK, SAMPLES_N: '100', PATHOGEN, PERC });
+        const merged = mergeNlInfectieradarRows(
+            [row('2026-11-09', 'Influenza A', '1,00'), row('2026-11-16', 'Influenza A', '2,00'), row('2026-11-16', 'Influenza B', '1,00')],
+            [row('2026-11-16', 'Influenza', '5'), row('2026-11-23', 'Influenza', '6')]
+        );
+        const result = computeNlInfectieradarData(merged);
+
+        expect(result.dates).toEqual(['2026-11-09', '2026-11-16', '2026-11-23']);
+        expect(result.series.map(s => s.name)).toEqual(['Influenza Positivity']);
+        expect(result.series[0].values).toEqual([{ positive: 1, tests: 100 }, { positive: 5, tests: 100 }, { positive: 6, tests: 100 }]);
     });
 });

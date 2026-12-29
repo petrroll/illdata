@@ -1,5 +1,15 @@
-import { downloadAndSaveCsv, getAbsolutePath, parseDelimited } from "./ioUtils";
+import { downloadAndSaveCsv, getAbsolutePath, isoWeekToDate, parseDelimited } from "./ioUtils";
 import type { TimeseriesData, PositivitySeries } from "../utils";
+import { promises as fs } from "fs";
+
+// The dashboard CSV has the full history but its content can lag by many weeks. RIVM open data publishes
+// the same results (dataset "res-ari-surveillance", table "tab_iles_virological_results_wk_general_website")
+// weekly, but only for the last 52 weeks.
+const RIVM_RECENT_URL = "https://data.rivm.nl/opendata/api/action/datastore_search?resource_id=fb0f331f-0a0e-41dc-a20a-7d579b158962&limit=32000";
+const RIVM_RECENT_FILE = "nl_infectieradar_recent.json";
+const RIVM_NON_PATHOGEN_FIELDS = ["_id", "week", "samples_n"];
+
+export type RivmRecord = Record<string, number | string | null>;
 
 export async function downloadNlInfectieradarData(filename: string = "data_pathogens.csv") {
     const filePath = getAbsolutePath(`./data/${filename}`);
@@ -13,6 +23,65 @@ export async function downloadNlInfectieradarData(filename: string = "data_patho
  */
 export function parseSemicolonCsv(csvContent: string): Record<string, string>[] {
     return parseDelimited(csvContent, ";", "semicolon-separated CSV");
+}
+
+/**
+ * Loads the recent weeks from RIVM open data. The dashboard CSV is usable on its own, so a failure
+ * here is only logged.
+ */
+export async function loadRecentNlInfectieradarRows(): Promise<Record<string, string>[]> {
+    try {
+        const filePath = getAbsolutePath(`./data/${RIVM_RECENT_FILE}`);
+        await downloadAndSaveCsv(RIVM_RECENT_URL, filePath);
+        const response = JSON.parse(await fs.readFile(filePath, "utf-8"));
+        return convertRivmRecords(response.result.records);
+    } catch (error) {
+        console.warn(`Recent NL Infectieradar weeks unavailable, using dashboard CSV only: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+    }
+}
+
+/**
+ * Converts RIVM records (one per week, one field per pathogen) to rows of the dashboard CSV format.
+ *
+ * Records are in chronological order and contain only ISO week numbers. The last one is dated to its
+ * most recent occurrence that already started; going back, the year decreases when the week number increases.
+ */
+export function convertRivmRecords(records: RivmRecord[], now: Date = new Date()): Record<string, string>[] {
+    const today = now.toISOString().split("T")[0];
+    const rows: Record<string, string>[] = [];
+    let year = now.getUTCFullYear() + 1;
+    let nextWeek: number | undefined;
+
+    for (const record of [...records].reverse()) {
+        const week = Number(record["week"]);
+        if (!Number.isInteger(week) || week < 1 || week > 53) {
+            throw new Error(`Invalid week in RIVM Infectieradar data: ${record["week"]}`);
+        }
+        if (nextWeek === undefined) {
+            while (isoWeekToDate(year, week) > today) year--;
+        } else if (week > nextWeek) {
+            year--;
+        }
+        nextWeek = week;
+
+        for (const [field, value] of Object.entries(record)) {
+            if (RIVM_NON_PATHOGEN_FIELDS.includes(field) || value === null || value === "") continue;
+            rows.push({
+                WEEK: isoWeekToDate(year, week),
+                SAMPLES_N: String(record["samples_n"]),
+                PATHOGEN: field,
+                PERC: String(value),
+            });
+        }
+    }
+    return rows;
+}
+
+/** Merges both sources; recent rows replace whole weeks because they include late lab results. */
+export function mergeNlInfectieradarRows(rows: Record<string, string>[], recentRows: Record<string, string>[]): Record<string, string>[] {
+    const recentWeeks = new Set(recentRows.map(row => row["WEEK"]));
+    return [...rows.filter(row => !recentWeeks.has(row["WEEK"])), ...recentRows];
 }
 
 /**
@@ -52,11 +121,11 @@ export function computeNlInfectieradarData(data: Record<string, string>[]): Time
         }
         const stats = dateGroup.get(pathogen)!;
 
-        // For aggregated pathogens (e.g., Influenza A + B -> Influenza),
-        // we combine samples and weighted positives
+        // For aggregated pathogens (e.g., Influenza A + B -> Influenza), positives are summed.
+        // Every sample is tested for all pathogens, so the samples are shared and counted once.
         // positive count = perc/100 * samplesN (rounded to avoid floating point issues)
         const positiveCount = (perc / 100) * samplesN;
-        stats.tests += samplesN;
+        stats.tests = Math.max(stats.tests, samplesN);
         stats.positive += positiveCount;
     });
 

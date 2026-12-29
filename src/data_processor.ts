@@ -3,7 +3,7 @@ import { computeCzCovPositivityData, downloadCzCovPositivity} from "./data_sourc
 import { computeEuEcdcData, downloadEuEcdcData } from "./data_sources/eu_all_ervis";
 import { computeDeWastewaterData, downloadDeWastewaterData } from "./data_sources/de_wastewater_amelag";
 import { computeDeAreData, downloadDeAreData } from "./data_sources/de_are";
-import { computeNlInfectieradarData, downloadNlInfectieradarData, parseSemicolonCsv } from "./data_sources/nl_infectieradar";
+import { computeNlInfectieradarData, downloadNlInfectieradarData, loadRecentNlInfectieradarRows, mergeNlInfectieradarRows, parseSemicolonCsv } from "./data_sources/nl_infectieradar";
 import { computeCzSzuData, downloadCzSzuData, loadCzSzuPdfItems, parseCzSzuVirusTable } from "./data_sources/cz_szu";
 import { promises as fs } from "fs";
 import { getAbsolutePath } from "./data_sources/ioUtils";
@@ -106,7 +106,7 @@ export async function runDataProcessor() {
         "data_pathogens.csv",
         async (file) => {
             const content = await fs.readFile(getAbsolutePath(`./data/${file}`), "utf-8");
-            return parseSemicolonCsv(content);
+            return mergeNlInfectieradarRows(parseSemicolonCsv(content), await loadRecentNlInfectieradarRows());
         },
         data => addBuildTimeDerivedSeries(computeNlInfectieradarData(data)),
         NL_INFECTIERADAR_POSITIVITY,
